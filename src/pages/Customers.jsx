@@ -64,21 +64,17 @@ export default function Customers() {
     const amount = Number(payAmount)
     if (!amount || amount <= 0) return
     const bal = balances[selected.id] || 0
-    const excess = Math.max(0, amount - bal)
-    const payload = { customer_id: selected.id, amount, recorded_by: user.id }
+    // Never record more than they owe — no credit is banked.
+    const applied = Math.min(amount, Math.max(0, bal))
+    if (applied <= 0) { setPayAmount(''); return }
+    const payload = { customer_id: selected.id, amount: applied, recorded_by: user.id }
     if (!navigator.onLine) {
-      enqueue({ type: 'payment', payload, meta: { customerName: selected.name, amount } })
+      enqueue({ type: 'payment', payload, meta: { customerName: selected.name, amount: applied } })
       setPayAmount('')
       return
     }
     const { error } = await supabase.from('payments').insert(payload)
-    if (!error) {
-      // Overpayment becomes credit
-      if (excess > 0) {
-        await supabase.rpc('add_credit', { p_customer_id: selected.id, p_amount: excess })
-      }
-      setPayAmount(''); load(); openDetail({ ...selected })
-    }
+    if (!error) { setPayAmount(''); load(); openDetail({ ...selected }) }
   }
 
   const filtered = customers.filter((c) =>
@@ -180,9 +176,8 @@ export default function Customers() {
       </div>
 
       {showForm && (
-        <div className="fixed inset-0 bg-black/40 flex items-end justify-center" onClick={() => setShowForm(false)}>
-          <form onSubmit={save} onClick={(e) => e.stopPropagation()}
-            className="bg-white w-full max-w-md rounded-t-3xl p-5 space-y-3">
+        <div className="sheet-backdrop" onClick={() => setShowForm(false)}>
+          <form onSubmit={save} onClick={(e) => e.stopPropagation()} className="sheet-panel">
             <h2 className="font-bold">{editing ? 'Edit customer' : 'Add customer'}</h2>
             <input className="w-full border rounded-xl p-3" placeholder="Name *" required
               value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
@@ -192,12 +187,14 @@ export default function Customers() {
               value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
             <textarea className="w-full border rounded-xl p-3" placeholder="Notes"
               value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
-            <button className="w-full bg-[#1e3a5f] text-white rounded-xl p-3 font-semibold" type="submit">
-              {editing ? 'Save changes' : 'Add customer'}
-            </button>
-            {isManager && editing && (
-              <p className="text-xs text-slate-400 text-center">Managers can edit/delete via Supabase dashboard for now.</p>
-            )}
+            <div className="sheet-actions">
+              <button className="w-full bg-[#1e3a5f] text-white rounded-xl p-3 font-semibold" type="submit">
+                {editing ? 'Save changes' : 'Add customer'}
+              </button>
+              {isManager && editing && (
+                <p className="text-xs text-slate-400 text-center pt-2">Managers can edit/delete via Supabase dashboard for now.</p>
+              )}
+            </div>
           </form>
         </div>
       )}

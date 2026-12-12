@@ -2,6 +2,12 @@
 -- Adds a sale_group column to link items in one checkout, plus an atomic
 -- process_cart_sale RPC that validates all stock, applies credit once to the
 -- cart total, and splits payment/due across the item rows.
+--
+-- Credit rules:
+--   1. Credit covers the cart first.
+--   2. Any leftover credit pays down the customer's OLD outstanding debt
+--      (oldest unpaid sale rows first).
+--   3. Any overpayment becomes new credit.
 
 alter table sales add column if not exists sale_group uuid;
 
@@ -22,6 +28,8 @@ declare
   v_credit_used numeric;
   v_remaining_credit numeric;
   v_remaining_paid numeric;
+  v_old_debt numeric := 0;
+  v_apply numeric;
   item jsonb;
   v_book uuid;
   v_qty integer;
@@ -33,6 +41,7 @@ declare
   v_after numeric;
   v_p numeric;
   v_due numeric;
+  r record;
 begin
   if p_items is null or jsonb_array_length(p_items) = 0 then
     raise exception 'Cart is empty';
@@ -84,10 +93,30 @@ begin
     update books set stock_qty = stock_qty - v_qty where id = v_book;
   end loop;
 
-  -- Leftover credit + any overpayment becomes the new credit balance
+  -- Money available to pay down OLD debt: leftover credit + any overpayment.
+  -- Credit is never banked while the customer still owes money.
+  v_remaining_credit := (coalesce(v_credit, 0) - v_credit_used)
+    + greatest(coalesce(p_amount_paid, 0) - (v_total - v_credit_used), 0);
+
+  if v_remaining_credit > 0 then
+    for r in
+      select id, balance_due from sales
+      where customer_id = p_customer_id
+        and balance_due > 0
+        and sale_group is distinct from v_group
+      order by sold_at asc
+      for update
+    loop
+      exit when v_remaining_credit <= 0;
+      v_apply := least(v_remaining_credit, r.balance_due);
+      update sales set balance_due = balance_due - v_apply where id = r.id;
+      v_remaining_credit := v_remaining_credit - v_apply;
+    end loop;
+  end if;
+
+  -- Only what's left after clearing all debt is kept as credit
   update customers
-  set credit_balance = (coalesce(v_credit, 0) - v_credit_used)
-    + greatest(coalesce(p_amount_paid, 0) - (v_total - v_credit_used), 0)
+  set credit_balance = v_remaining_credit
   where id = p_customer_id;
 
   return v_group;

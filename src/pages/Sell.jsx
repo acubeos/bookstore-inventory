@@ -53,10 +53,16 @@ export default function Sell() {
   const creditUsed = Math.min(credit, subtotal)
   const afterCredit = subtotal - creditUsed
   const oldBalance = customerId ? (balances[customerId] || 0) : 0
+  // Leftover credit + any overpayment go to old debt first; only what's
+  // left after clearing all debt is kept as credit.
+  const leftoverCredit = Math.max(0, credit - creditUsed)
+  const overpay = Math.max(0, paidNum - afterCredit)
+  const pool = leftoverCredit + overpay
+  const creditToOldDebt = Math.min(pool, oldBalance)
+  const oldBalanceAfter = oldBalance - creditToOldDebt
+  const newCredit = pool - creditToOldDebt
   const newDue = Math.max(0, afterCredit - paidNum)
-  const changeDue = Math.max(0, paidNum - afterCredit)
-  const newCredit = Math.max(0, paidNum - afterCredit)
-  const totalOwedAfter = oldBalance + newDue
+  const totalOwedAfter = oldBalanceAfter + newDue
 
   const inCartQty = (id) => cart.find((i) => i.book_id === id)?.qty || 0
 
@@ -115,7 +121,7 @@ export default function Sell() {
     else {
       const parts = []
       if (creditUsed > 0) parts.push(`₦${creditUsed.toLocaleString()} credit applied`)
-      if (changeDue > 0) parts.push(`change due ₦${changeDue.toLocaleString()}`)
+      if (creditToOldDebt > 0) parts.push(`₦${creditToOldDebt.toLocaleString()} cleared old debt`)
       if (newCredit > 0) parts.push(`₦${newCredit.toLocaleString()} saved as credit`)
       if (totalOwedAfter > 0) parts.push(`customer now owes ₦${totalOwedAfter.toLocaleString()}`)
       setOk(`Sale recorded (${cart.length} book${cart.length > 1 ? 's' : ''}).${parts.length ? ' ' + parts.join(' · ') + '.' : ' Fully paid.'}`)
@@ -258,10 +264,10 @@ export default function Sell() {
             <p>Subtotal ({cart.reduce((s, i) => s + i.qty, 0)} items): <b>₦{subtotal.toLocaleString()}</b></p>
             {creditUsed > 0 && <p className="text-green-700">Credit applied: −₦{creditUsed.toLocaleString()}</p>}
             {afterCredit !== subtotal && <p>To pay now: <b>₦{afterCredit.toLocaleString()}</b></p>}
-            {paidNum > 0 && changeDue > 0 && (
-              <p className="text-amber-700 font-semibold">💵 Change due: ₦{changeDue.toLocaleString()}</p>
+            {creditToOldDebt > 0 && (
+              <p className="text-green-700">Applied to old debt: −₦{creditToOldDebt.toLocaleString()}</p>
             )}
-            {paidNum > 0 && newCredit > 0 && (
+            {newCredit > 0 && (
               <p className="text-green-700">₦{newCredit.toLocaleString()} will be saved as credit</p>
             )}
             {newDue > 0 && <p className="text-red-600">New balance: ₦{newDue.toLocaleString()}</p>}

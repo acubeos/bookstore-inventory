@@ -114,9 +114,8 @@ export default function Books() {
       </div>
 
       {showForm && (
-        <div className="fixed inset-0 bg-black/40 flex items-end justify-center" onClick={() => setShowForm(false)}>
-          <form onSubmit={save} onClick={(e) => e.stopPropagation()}
-            className="bg-white w-full max-w-md rounded-t-3xl p-5 space-y-3 max-h-[90dvh] overflow-y-auto">
+        <div className="sheet-backdrop" onClick={() => setShowForm(false)}>
+          <form onSubmit={save} onClick={(e) => e.stopPropagation()} className="sheet-panel">
             <h2 className="font-bold">{editing ? 'Edit book' : 'Add book'}</h2>
             <input className="w-full border rounded-xl p-3" placeholder="Title *" required
               value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
@@ -134,9 +133,11 @@ export default function Books() {
               <input className="border rounded-xl p-3" type="number" min="0" step="1" placeholder="Low-stock alert at"
                 value={form.low_stock_threshold} onChange={(e) => setForm({ ...form, low_stock_threshold: e.target.value })} />
             </div>
-            <button className="w-full bg-[#1e3a5f] text-white rounded-xl p-3 font-semibold" type="submit">
-              {editing ? 'Save changes' : 'Add book'}
-            </button>
+            <div className="sheet-actions">
+              <button className="w-full bg-[#1e3a5f] text-white rounded-xl p-3 font-semibold" type="submit">
+                {editing ? 'Save changes' : 'Add book'}
+              </button>
+            </div>
           </form>
         </div>
       )}

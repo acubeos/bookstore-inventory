@@ -6,3 +6,20 @@ body {
   @apply bg-slate-50 text-slate-900;
   -webkit-tap-highlight-color: transparent;
 }
+
+@layer components {
+  /* Bottom sheet: always above the nav, never hidden behind it */
+  .sheet-backdrop {
+    @apply fixed inset-0 z-50 bg-black/40 flex items-end justify-center;
+  }
+  .sheet-panel {
+    @apply bg-white w-full max-w-md rounded-t-3xl px-5 pt-5 space-y-3
+           max-h-[85dvh] overflow-y-auto overscroll-contain;
+    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
+  }
+  /* Sticky action row inside a sheet so the primary button is always reachable */
+  .sheet-actions {
+    @apply sticky bottom-0 bg-white pt-3 -mx-5 px-5;
+    padding-bottom: calc(0.25rem + env(safe-area-inset-bottom));
+  }
+}
