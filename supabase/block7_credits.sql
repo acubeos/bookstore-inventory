@@ -79,13 +79,13 @@ $$;
 
 grant execute on function add_credit(uuid, numeric) to authenticated;
 
--- Update balances view: credit reduces what they owe
+-- Balances view: credit is already baked into balance_due by process_sale,
+-- so we only subtract payments here. Credit shows separately on the customer.
 create or replace view customer_balances as
 select
   c.id as customer_id,
   coalesce(sum(s.balance_due), 0)
-    - coalesce((select sum(p.amount) from payments p where p.customer_id = c.id), 0)
-    - coalesce(c.credit_balance, 0) as balance
+    - coalesce((select sum(p.amount) from payments p where p.customer_id = c.id), 0) as balance
 from customers c
 left join sales s on s.customer_id = c.id
-group by c.id, c.credit_balance;
+group by c.id;

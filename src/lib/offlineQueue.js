@@ -62,6 +62,8 @@ export function useOfflineQueue(onSynced) {
         // Snapshot price/qty from sale time — server re-validates stock.
         // If stock ran out meanwhile, mark failed (don't silently drop).
         ({ error } = await supabase.rpc('process_sale', op.payload))
+      } else if (op.type === 'cart_sale') {
+        ({ error } = await supabase.rpc('process_cart_sale', op.payload))
       } else if (op.type === 'payment') {
         ({ error } = await supabase.from('payments').insert(op.payload))
       }

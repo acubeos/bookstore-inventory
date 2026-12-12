@@ -8,8 +8,9 @@ export default function Sell() {
   const [balances, setBalances] = useState({})
   const [today, setToday] = useState([])
   const [bookId, setBookId] = useState('')
-  const [customerId, setCustomerId] = useState('')
   const [qty, setQty] = useState('1')
+  const [cart, setCart] = useState([])
+  const [customerId, setCustomerId] = useState('')
   const [paid, setPaid] = useState('')
   const [msg, setMsg] = useState('')
   const [ok, setOk] = useState('')
@@ -44,46 +45,72 @@ export default function Sell() {
 
   const book = books.find((b) => b.id === bookId)
   const customer = customers.find((c) => c.id === customerId)
-  const total = book ? Number(qty || 0) * Number(book.sale_price) : 0
   const paidNum = Number(paid) || 0
 
-  // Credit / balance math (mirrors process_sale RPC)
+  // --- Cart math ---
+  const subtotal = cart.reduce((s, i) => s + i.qty * i.unit_price, 0)
   const credit = customer ? Number(customer.credit_balance || 0) : 0
-  const creditUsed = Math.min(credit, total)
-  const afterCredit = total - creditUsed
+  const creditUsed = Math.min(credit, subtotal)
+  const afterCredit = subtotal - creditUsed
   const oldBalance = customerId ? (balances[customerId] || 0) : 0
   const newDue = Math.max(0, afterCredit - paidNum)
   const changeDue = Math.max(0, paidNum - afterCredit)
   const newCredit = Math.max(0, paidNum - afterCredit)
   const totalOwedAfter = oldBalance + newDue
 
+  const inCartQty = (id) => cart.find((i) => i.book_id === id)?.qty || 0
+
+  const addToCart = () => {
+    if (!book) return
+    const nQty = Number(qty)
+    if (!nQty || nQty < 1) return setMsg('Quantity must be at least 1.')
+    const already = inCartQty(book.id)
+    if (already + nQty > book.stock_qty) {
+      return setMsg(`Only ${book.stock_qty - already} more of "${book.title}" available.`)
+    }
+    setMsg('')
+    setCart((c) => {
+      const existing = c.find((i) => i.book_id === book.id)
+      if (existing) {
+        return c.map((i) => i.book_id === book.id ? { ...i, qty: i.qty + nQty } : i)
+      }
+      return [...c, { book_id: book.id, title: book.title, unit_price: Number(book.sale_price), qty: nQty }]
+    })
+    setBookId('')
+    setQty('1')
+  }
+
+  const setItemQty = (id, q) => {
+    if (q < 1) return setCart((c) => c.filter((i) => i.book_id !== id))
+    const b = books.find((x) => x.id === id)
+    if (b && q > b.stock_qty) return setMsg(`Only ${b.stock_qty} of "${b.title}" in stock.`)
+    setCart((c) => c.map((i) => i.book_id === id ? { ...i, qty: q } : i))
+  }
+
   const submit = async (e) => {
     e.preventDefault()
     setMsg(''); setOk('')
-    if (!bookId || !customerId) return setMsg('Pick a book and a customer.')
-    const nQty = Number(qty)
-    if (!nQty || nQty < 1) return setMsg('Quantity must be at least 1.')
+    if (!customerId) return setMsg('Pick a customer.')
+    if (cart.length === 0) return setMsg('Add at least one book to the cart.')
     const payload = {
-      p_book_id: bookId,
       p_customer_id: customerId,
-      p_qty: nQty,
-      p_unit_price: Number(book.sale_price),
+      p_items: cart.map((i) => ({ book_id: i.book_id, qty: i.qty, unit_price: i.unit_price })),
       p_amount_paid: paidNum
     }
     const meta = {
-      bookTitle: book.title,
       customerName: customer?.name || '',
-      qty: nQty,
-      total,
+      itemCount: cart.length,
+      items: cart.map((i) => `${i.qty}× ${i.title}`).join(', '),
+      total: subtotal,
       paid: paidNum
     }
     if (!navigator.onLine) {
-      enqueue({ type: 'sale', payload, meta })
-      setOk(`Offline — sale queued at ₦${total.toLocaleString()} (price locked in). Will sync when back online.`)
-      setBookId(''); setCustomerId(''); setQty('1'); setPaid('')
+      enqueue({ type: 'cart_sale', payload, meta })
+      setOk(`Offline — cart of ${cart.length} book${cart.length > 1 ? 's' : ''} (₦${subtotal.toLocaleString()}) queued, prices locked in. Will sync when back online.`)
+      setCart([]); setCustomerId(''); setPaid('')
       return
     }
-    const { error } = await supabase.rpc('process_sale', payload)
+    const { error } = await supabase.rpc('process_cart_sale', payload)
     if (error) setMsg(error.message)
     else {
       const parts = []
@@ -91,13 +118,28 @@ export default function Sell() {
       if (changeDue > 0) parts.push(`change due ₦${changeDue.toLocaleString()}`)
       if (newCredit > 0) parts.push(`₦${newCredit.toLocaleString()} saved as credit`)
       if (totalOwedAfter > 0) parts.push(`customer now owes ₦${totalOwedAfter.toLocaleString()}`)
-      setOk(`Sale recorded.${parts.length ? ' ' + parts.join(' · ') + '.' : ' Fully paid.'}`)
-      setBookId(''); setCustomerId(''); setQty('1'); setPaid('')
+      setOk(`Sale recorded (${cart.length} book${cart.length > 1 ? 's' : ''}).${parts.length ? ' ' + parts.join(' · ') + '.' : ' Fully paid.'}`)
+      setCart([]); setCustomerId(''); setPaid('')
       load()
     }
   }
 
   const todayTotal = today.reduce((s, x) => s + Number(x.total), 0)
+
+  // Group today's rows by sale_group so a cart checkout shows as one line
+  const groupedToday = []
+  const seen = new Map()
+  for (const s of today) {
+    if (s.sale_group && seen.has(s.sale_group)) {
+      seen.get(s.sale_group).items.push(s)
+    } else if (s.sale_group) {
+      const g = { group: s.sale_group, customer: s.customers?.name, items: [s], at: s.sold_at }
+      seen.set(s.sale_group, g)
+      groupedToday.push(g)
+    } else {
+      groupedToday.push({ single: s })
+    }
+  }
 
   return (
     <div className="space-y-3">
@@ -120,7 +162,7 @@ export default function Sell() {
           {pending.map((op) => (
             <div key={op.queuedAt} className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-sm flex justify-between items-center">
               <div>
-                <p>{op.meta?.qty}× {op.meta?.bookTitle} → {op.meta?.customerName}</p>
+                <p>{op.meta?.items || `${op.meta?.qty}× ${op.meta?.bookTitle}`} → {op.meta?.customerName}</p>
                 <p className="text-xs text-slate-500">
                   ₦{Number(op.meta?.total || 0).toLocaleString()} · queued {new Date(op.queuedAt).toLocaleString()}
                 </p>
@@ -138,7 +180,7 @@ export default function Sell() {
           <h2 className="font-semibold text-sm text-red-700">Couldn't sync — needs attention</h2>
           {failed.map((op) => (
             <div key={op.queuedAt} className="bg-red-50 border border-red-200 rounded-xl p-3 text-sm">
-              <p>{op.meta?.qty}× {op.meta?.bookTitle} → {op.meta?.customerName}</p>
+              <p>{op.meta?.items || `${op.meta?.qty}× ${op.meta?.bookTitle}`} → {op.meta?.customerName}</p>
               <p className="text-xs text-red-600 mt-1">{op.error}</p>
               <div className="flex gap-2 mt-2">
                 <button onClick={sync} disabled={syncing} className="text-xs bg-white border rounded-lg px-3 py-1.5 disabled:opacity-60">
@@ -157,14 +199,6 @@ export default function Sell() {
       {ok && <p className="text-sm text-green-700 bg-green-50 rounded-xl px-3 py-2">{ok}</p>}
 
       <form onSubmit={submit} className="bg-white rounded-2xl p-4 shadow space-y-3">
-        <select className="w-full border rounded-xl p-3 bg-white" value={bookId} onChange={(e) => setBookId(e.target.value)} required>
-          <option value="">— Select book —</option>
-          {books.map((b) => (
-            <option key={b.id} value={b.id} disabled={b.stock_qty < 1}>
-              {b.title} — ₦{Number(b.sale_price).toLocaleString()} ({b.stock_qty} left)
-            </option>
-          ))}
-        </select>
         <select className="w-full border rounded-xl p-3 bg-white" value={customerId} onChange={(e) => setCustomerId(e.target.value)} required>
           <option value="">— Select customer —</option>
           {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -178,22 +212,52 @@ export default function Sell() {
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-3">
-          <label className="text-sm">Qty
-            <input className="w-full border rounded-xl p-3 mt-1" type="number" min="1"
-              max={book?.stock_qty || undefined} value={qty} onChange={(e) => setQty(e.target.value)} required />
-          </label>
-          <label className="text-sm">Amount paid
-            <input className="w-full border rounded-xl p-3 mt-1" type="number" min="0" step="0.01"
-              value={paid} onChange={(e) => setPaid(e.target.value)} placeholder={afterCredit ? String(afterCredit) : '0'} />
-          </label>
+        <div className="flex gap-2">
+          <select className="flex-1 min-w-0 border rounded-xl p-3 bg-white" value={bookId} onChange={(e) => setBookId(e.target.value)}>
+            <option value="">— Select book —</option>
+            {books.map((b) => (
+              <option key={b.id} value={b.id} disabled={b.stock_qty - inCartQty(b.id) < 1}>
+                {b.title} — ₦{Number(b.sale_price).toLocaleString()} ({b.stock_qty - inCartQty(b.id)} left)
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="flex gap-2">
+          <input className="w-20 border rounded-xl p-3" type="number" min="1"
+            value={qty} onChange={(e) => setQty(e.target.value)} />
+          <button type="button" onClick={addToCart} disabled={!bookId}
+            className="flex-1 bg-slate-100 rounded-xl p-3 font-semibold disabled:opacity-50">
+            + Add to cart
+          </button>
         </div>
 
-        {book && (
+        {cart.length > 0 && (
+          <div className="space-y-2 border-t pt-3">
+            <h2 className="font-semibold text-sm">Cart ({cart.length})</h2>
+            {cart.map((i) => (
+              <div key={i.book_id} className="flex items-center gap-2 text-sm">
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium truncate">{i.title}</p>
+                  <p className="text-xs text-slate-500">₦{i.unit_price.toLocaleString()} each</p>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button type="button" onClick={() => setItemQty(i.book_id, i.qty - 1)}
+                    className="w-8 h-8 border rounded-lg font-bold">−</button>
+                  <span className="w-8 text-center font-semibold">{i.qty}</span>
+                  <button type="button" onClick={() => setItemQty(i.book_id, i.qty + 1)}
+                    className="w-8 h-8 border rounded-lg font-bold">+</button>
+                </div>
+                <p className="w-20 text-right font-semibold shrink-0">₦{(i.qty * i.unit_price).toLocaleString()}</p>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {subtotal > 0 && (
           <div className="text-sm space-y-1 bg-slate-50 rounded-xl px-3 py-2">
-            <p>Total: <b>₦{total.toLocaleString()}</b></p>
+            <p>Subtotal ({cart.reduce((s, i) => s + i.qty, 0)} items): <b>₦{subtotal.toLocaleString()}</b></p>
             {creditUsed > 0 && <p className="text-green-700">Credit applied: −₦{creditUsed.toLocaleString()}</p>}
-            {afterCredit !== total && <p>To pay now: <b>₦{afterCredit.toLocaleString()}</b></p>}
+            {afterCredit !== subtotal && <p>To pay now: <b>₦{afterCredit.toLocaleString()}</b></p>}
             {paidNum > 0 && changeDue > 0 && (
               <p className="text-amber-700 font-semibold">💵 Change due: ₦{changeDue.toLocaleString()}</p>
             )}
@@ -202,26 +266,49 @@ export default function Sell() {
             )}
             {newDue > 0 && <p className="text-red-600">New balance: ₦{newDue.toLocaleString()}</p>}
             {totalOwedAfter > 0 && <p className="text-red-600 font-semibold">Total owed after: ₦{totalOwedAfter.toLocaleString()}</p>}
-            {newDue === 0 && totalOwedAfter === 0 && total > 0 && <p className="text-green-600">Fully paid ✓</p>}
+            {newDue === 0 && totalOwedAfter === 0 && <p className="text-green-600">Fully paid ✓</p>}
           </div>
         )}
 
-        <button className="w-full bg-[#1e3a5f] text-white rounded-xl p-3 font-semibold" type="submit">
-          Record sale
+        <label className="text-sm block">Amount paid
+          <input className="w-full border rounded-xl p-3 mt-1" type="number" min="0" step="0.01"
+            value={paid} onChange={(e) => setPaid(e.target.value)} placeholder={afterCredit ? String(afterCredit) : '0'} />
+        </label>
+
+        <button className="w-full bg-[#1e3a5f] text-white rounded-xl p-3 font-semibold" type="submit"
+          disabled={cart.length === 0 || !customerId}>
+          Record sale{cart.length > 0 && ` — ₦${subtotal.toLocaleString()}`}
         </button>
       </form>
 
       <h2 className="font-semibold text-sm pt-2">Today's sales (₦{todayTotal.toLocaleString()})</h2>
       <div className="space-y-2">
-        {today.map((s) => (
-          <div key={s.id} className="bg-white rounded-xl p-3 shadow text-sm">
-            <p>{s.qty}× {s.books?.title} → {s.customers?.name}</p>
-            <p className="text-xs text-slate-500">
-              ₦{Number(s.total).toLocaleString()} · paid ₦{Number(s.amount_paid).toLocaleString()}
-              {Number(s.balance_due) > 0 && <span className="text-red-600"> · owes ₦{Number(s.balance_due).toLocaleString()}</span>}
-            </p>
-          </div>
-        ))}
+        {groupedToday.map((g, idx) => {
+          if (g.single) {
+            const s = g.single
+            return (
+              <div key={s.id} className="bg-white rounded-xl p-3 shadow text-sm">
+                <p>{s.qty}× {s.books?.title} → {s.customers?.name}</p>
+                <p className="text-xs text-slate-500">
+                  ₦{Number(s.total).toLocaleString()} · paid ₦{Number(s.amount_paid).toLocaleString()}
+                  {Number(s.balance_due) > 0 && <span className="text-red-600"> · owes ₦{Number(s.balance_due).toLocaleString()}</span>}
+                </p>
+              </div>
+            )
+          }
+          const gTotal = g.items.reduce((s, x) => s + Number(x.total), 0)
+          const gPaid = g.items.reduce((s, x) => s + Number(x.amount_paid), 0)
+          const gDue = g.items.reduce((s, x) => s + Number(x.balance_due), 0)
+          return (
+            <div key={g.group || idx} className="bg-white rounded-xl p-3 shadow text-sm">
+              <p>{g.items.map((x) => `${x.qty}× ${x.books?.title}`).join(', ')} → {g.customer}</p>
+              <p className="text-xs text-slate-500">
+                ₦{gTotal.toLocaleString()} · paid ₦{gPaid.toLocaleString()}
+                {gDue > 0 && <span className="text-red-600"> · owes ₦{gDue.toLocaleString()}</span>}
+              </p>
+            </div>
+          )
+        })}
         {today.length === 0 && <p className="text-sm text-slate-500 text-center py-4">No sales today yet.</p>}
       </div>
     </div>
