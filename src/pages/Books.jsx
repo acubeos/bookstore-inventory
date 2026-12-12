@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthContext'
+import NumberInput from '../components/NumberInput'
 
 const empty = { title: '', author: '', isbn: '', cost_price: '', sale_price: '', stock_qty: '', low_stock_threshold: 5 }
 
@@ -124,14 +125,14 @@ export default function Books() {
             <input className="w-full border rounded-xl p-3" placeholder="ISBN"
               value={form.isbn} onChange={(e) => setForm({ ...form, isbn: e.target.value })} />
             <div className="grid grid-cols-2 gap-3">
-              <input className="border rounded-xl p-3" type="number" min="0" step="0.01" placeholder="Cost price"
-                value={form.cost_price} onChange={(e) => setForm({ ...form, cost_price: e.target.value })} />
-              <input className="border rounded-xl p-3" type="number" min="0" step="0.01" placeholder="Sale price *" required
-                value={form.sale_price} onChange={(e) => setForm({ ...form, sale_price: e.target.value })} />
-              <input className="border rounded-xl p-3" type="number" min="0" step="1" placeholder="Stock qty *" required
-                value={form.stock_qty} onChange={(e) => setForm({ ...form, stock_qty: e.target.value })} />
-              <input className="border rounded-xl p-3" type="number" min="0" step="1" placeholder="Low-stock alert at"
-                value={form.low_stock_threshold} onChange={(e) => setForm({ ...form, low_stock_threshold: e.target.value })} />
+              <NumberInput className="border rounded-xl p-3" placeholder="Cost price"
+                value={form.cost_price} onChange={(v) => setForm({ ...form, cost_price: v })} />
+              <NumberInput className="border rounded-xl p-3" placeholder="Sale price *" required
+                value={form.sale_price} onChange={(v) => setForm({ ...form, sale_price: v })} />
+              <NumberInput className="border rounded-xl p-3" placeholder="Stock qty *" required decimals={false}
+                value={form.stock_qty} onChange={(v) => setForm({ ...form, stock_qty: v })} />
+              <NumberInput className="border rounded-xl p-3" placeholder="Low-stock alert at" decimals={false}
+                value={form.low_stock_threshold} onChange={(v) => setForm({ ...form, low_stock_threshold: v })} />
             </div>
             <div className="sheet-actions">
               <button className="w-full bg-[#1e3a5f] text-white rounded-xl p-3 font-semibold" type="submit">

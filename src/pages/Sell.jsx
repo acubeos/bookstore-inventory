@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useOfflineQueue } from '../lib/offlineQueue'
+import NumberInput from '../components/NumberInput'
 
 export default function Sell() {
   const [books, setBooks] = useState([])
@@ -229,8 +230,8 @@ export default function Sell() {
           </select>
         </div>
         <div className="flex gap-2">
-          <input className="w-20 border rounded-xl p-3" type="number" min="1"
-            value={qty} onChange={(e) => setQty(e.target.value)} />
+          <NumberInput className="w-20 border rounded-xl p-3" decimals={false}
+            value={qty} onChange={(v) => setQty(v)} />
           <button type="button" onClick={addToCart} disabled={!bookId}
             className="flex-1 bg-slate-100 rounded-xl p-3 font-semibold disabled:opacity-50">
             + Add to cart
@@ -277,8 +278,8 @@ export default function Sell() {
         )}
 
         <label className="text-sm block">Amount paid
-          <input className="w-full border rounded-xl p-3 mt-1" type="number" min="0" step="0.01"
-            value={paid} onChange={(e) => setPaid(e.target.value)} placeholder={afterCredit ? String(afterCredit) : '0'} />
+          <NumberInput className="w-full border rounded-xl p-3 mt-1"
+            value={paid} onChange={(v) => setPaid(v)} placeholder={afterCredit ? String(afterCredit) : '0'} />
         </label>
 
         <button className="w-full bg-[#1e3a5f] text-white rounded-xl p-3 font-semibold" type="submit"

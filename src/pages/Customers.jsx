@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useOfflineQueue } from '../lib/offlineQueue'
 import { useAuth } from '../auth/AuthContext'
+import NumberInput from '../components/NumberInput'
 
 const empty = { name: '', phone: '', address: '', notes: '' }
 
@@ -162,8 +163,8 @@ export default function Customers() {
           </div>
         ))}
         <form onSubmit={recordPayment} className="flex gap-2">
-          <input className="flex-1 border rounded-xl p-3 bg-white" type="number" min="1" step="0.01"
-            placeholder="Record payment…" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} />
+          <NumberInput className="flex-1 border rounded-xl p-3 bg-white"
+            placeholder="Record payment…" value={payAmount} onChange={(v) => setPayAmount(v)} />
           <button className="bg-[#1e3a5f] text-white rounded-xl px-4 font-semibold" type="submit">Add</button>
         </form>
         <h2 className="font-semibold text-sm">History</h2>
