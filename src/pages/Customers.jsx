@@ -56,7 +56,12 @@ export default function Customers() {
       ? await supabase.from('customers').update(row).eq('id', editing)
       : await supabase.from('customers').insert(row)
     if (error) setMsg(error.message)
-    else { setShowForm(false); load() }
+    else {
+      setShowForm(false)
+      if (editing && selected?.id === editing) setSelected({ ...selected, ...row })
+      setEditing(null)
+      load()
+    }
   }
 
   const recordPayment = async (e) => {
@@ -82,13 +87,51 @@ export default function Customers() {
   )
   const totalOwed = Object.values(balances).reduce((s, b) => s + Math.max(0, b), 0)
 
+  // Rendered in both the list and detail views so Edit works from either.
+  const customerSheet = showForm && (
+    <div className="sheet-backdrop" onClick={() => setShowForm(false)}>
+      <form onSubmit={save} onClick={(e) => e.stopPropagation()} className="sheet-panel">
+        <h2 className="font-bold">{editing ? 'Edit customer' : 'Add customer'}</h2>
+        <input className="w-full border rounded-xl p-3" placeholder="Name *" required
+          value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        <input className="w-full border rounded-xl p-3" placeholder="Phone"
+          value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+        <input className="w-full border rounded-xl p-3" placeholder="Address"
+          value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
+        <textarea className="w-full border rounded-xl p-3" placeholder="Notes"
+          value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+        <div className="sheet-actions">
+          <button className="w-full bg-[#1e3a5f] text-white rounded-xl p-3 font-semibold" type="submit">
+            {editing ? 'Save changes' : 'Add customer'}
+          </button>
+        </div>
+      </form>
+    </div>
+  )
+
   if (selected) {
     const bal = balances[selected.id] || 0
     return (
       <div className="space-y-3">
-        <button onClick={() => setSelected(null)} className="text-sm text-[#1e3a5f] font-semibold">← Back</button>
+        <div className="flex items-center justify-between">
+          <button onClick={() => setSelected(null)} className="text-sm text-[#1e3a5f] font-semibold">← Back</button>
+          {isManager && (
+            <button
+              onClick={() => {
+                setForm({ name: selected.name || '', phone: selected.phone || '', address: selected.address || '', notes: selected.notes || '' })
+                setEditing(selected.id)
+                setShowForm(true)
+              }}
+              className="text-sm border rounded-lg px-3 py-1.5 font-semibold"
+            >
+              Edit details
+            </button>
+          )}
+        </div>
         <h1 className="text-lg font-bold">{selected.name}</h1>
         <p className="text-sm text-slate-500">{selected.phone}{selected.address ? ` · ${selected.address}` : ''}</p>
+        {selected.notes && <p className="text-sm text-slate-500 italic">{selected.notes}</p>}
+        {msg && <p className="text-sm text-red-600 bg-red-50 rounded-xl px-3 py-2">{msg}</p>}
         <div className={`rounded-2xl p-4 shadow ${bal > 0 ? 'bg-red-50' : 'bg-green-50'}`}>
           <p className="text-xs text-slate-500">Outstanding balance</p>
           <p className={`text-2xl font-bold ${bal > 0 ? 'text-red-700' : 'text-green-700'}`}>₦{bal.toLocaleString()}</p>
@@ -138,6 +181,7 @@ export default function Customers() {
           ))}
           {history.length === 0 && <p className="text-sm text-slate-500">No transactions yet.</p>}
         </div>
+        {customerSheet}
       </div>
     )
   }
@@ -175,29 +219,7 @@ export default function Customers() {
         {filtered.length === 0 && <p className="text-sm text-slate-500 text-center py-6">No customers yet.</p>}
       </div>
 
-      {showForm && (
-        <div className="sheet-backdrop" onClick={() => setShowForm(false)}>
-          <form onSubmit={save} onClick={(e) => e.stopPropagation()} className="sheet-panel">
-            <h2 className="font-bold">{editing ? 'Edit customer' : 'Add customer'}</h2>
-            <input className="w-full border rounded-xl p-3" placeholder="Name *" required
-              value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-            <input className="w-full border rounded-xl p-3" placeholder="Phone"
-              value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-            <input className="w-full border rounded-xl p-3" placeholder="Address"
-              value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
-            <textarea className="w-full border rounded-xl p-3" placeholder="Notes"
-              value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
-            <div className="sheet-actions">
-              <button className="w-full bg-[#1e3a5f] text-white rounded-xl p-3 font-semibold" type="submit">
-                {editing ? 'Save changes' : 'Add customer'}
-              </button>
-              {isManager && editing && (
-                <p className="text-xs text-slate-400 text-center pt-2">Managers can edit/delete via Supabase dashboard for now.</p>
-              )}
-            </div>
-          </form>
-        </div>
-      )}
+      {customerSheet}
     </div>
   )
 }
