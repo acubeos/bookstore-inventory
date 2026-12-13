@@ -2,26 +2,110 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { SkeletonList } from '../components/Skeleton'
 
+const iso = (d) => {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+const daysAgo = (n) => {
+  const d = new Date()
+  d.setDate(d.getDate() - n)
+  return iso(d)
+}
+
+const PRESETS = [
+  { key: 'today', label: 'Today', from: () => iso(new Date()), to: () => iso(new Date()) },
+  { key: '7d', label: '7 days', from: () => daysAgo(6), to: () => iso(new Date()) },
+  { key: '30d', label: '30 days', from: () => daysAgo(29), to: () => iso(new Date()) },
+  { key: 'all', label: 'All', from: () => '', to: () => '' }
+]
+
 export default function Activity() {
   const [log, setLog] = useState([])
   const [loading, setLoading] = useState(true)
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [preset, setPreset] = useState('all')
 
   useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+
     const load = async () => {
-      const { data } = await supabase.from('activity_log').select('*').order('created_at', { ascending: false }).limit(100)
-      if (data) setLog(data)
+      let q = supabase.from('activity_log').select('*').order('created_at', { ascending: false }).limit(200)
+      if (from) q = q.gte('created_at', `${from}T00:00:00`)
+      if (to) q = q.lte('created_at', `${to}T23:59:59.999`)
+      const { data } = await q
+      if (cancelled) return
+      setLog(data || [])
       setLoading(false)
     }
+
     load()
     const ch = supabase.channel('activity-live')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'activity_log' }, load)
       .subscribe()
-    return () => supabase.removeChannel(ch)
-  }, [])
+    return () => { cancelled = true; supabase.removeChannel(ch) }
+  }, [from, to])
+
+  const applyPreset = (p) => {
+    setPreset(p.key)
+    setFrom(p.from())
+    setTo(p.to())
+  }
+
+  const onDate = (setter) => (e) => {
+    setter(e.target.value)
+    setPreset('custom')
+  }
+
+  const invalid = from && to && from > to
 
   return (
     <div className="space-y-3">
       <h1 className="text-lg font-bold">Activity</h1>
+
+      <div className="bg-white rounded-2xl p-3 shadow space-y-2">
+        <div className="flex gap-1">
+          {PRESETS.map((p) => (
+            <button
+              key={p.key}
+              onClick={() => applyPreset(p)}
+              className={`flex-1 rounded-lg py-1.5 text-xs font-medium transition ${
+                preset === p.key ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'
+              }`}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-2">
+          <label className="flex-1">
+            <span className="block text-[10px] text-slate-500">From</span>
+            <input
+              type="date"
+              value={from}
+              max={to || undefined}
+              onChange={onDate(setFrom)}
+              className="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-xs"
+            />
+          </label>
+          <label className="flex-1">
+            <span className="block text-[10px] text-slate-500">To</span>
+            <input
+              type="date"
+              value={to}
+              min={from || undefined}
+              onChange={onDate(setTo)}
+              className="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-xs"
+            />
+          </label>
+        </div>
+        {invalid && <p className="text-[11px] text-red-600">From is after To.</p>}
+      </div>
+
       {loading ? (
         <SkeletonList rows={6} lines={2} />
       ) : (
@@ -37,7 +121,11 @@ export default function Activity() {
               <p className="text-xs text-slate-400 mt-1">{a.actor_name} · {new Date(a.created_at).toLocaleString()}</p>
             </div>
           ))}
-          {log.length === 0 && <p className="text-sm text-slate-500 text-center py-6">No activity yet. Record a sale or payment to see it here.</p>}
+          {log.length === 0 && (
+            <p className="text-sm text-slate-500 text-center py-6">
+              {from || to ? 'No activity in this date range.' : 'No activity yet. Record a sale or payment to see it here.'}
+            </p>
+          )}
         </div>
       )}
     </div>
