@@ -1,17 +1,20 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { SkeletonStatCards } from '../components/Skeleton'
+import SalesChart from '../components/SalesChart'
+import { useAuth } from '../auth/AuthContext'
 
 export default function Home() {
-  const [stock, setStock] = useState(null)
+ const { isManager } = useAuth()
+  const [titles, setTitles] = useState(null)
   const [owed, setOwed] = useState(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     let pending = 2
     const done = () => { if (--pending === 0) setLoading(false) }
-    supabase.from('books').select('stock_qty').then(({ data }) => {
-      if (data) setStock(data.reduce((s, b) => s + b.stock_qty, 0))
+    supabase.from('books').select('id', { count: 'exact', head: true }).then(({ count }) => {
+      if (count != null) setTitles(count)
       done()
     })
     supabase.from('customer_balances').select('balance').then(({ data }) => {
@@ -27,10 +30,11 @@ export default function Home() {
         <SkeletonStatCards />
       ) : (
         <div className="grid grid-cols-2 gap-3">
-          <div className="bg-white rounded-2xl p-4 shadow"><p className="text-xs text-slate-500">Books in stock</p><p className="text-2xl font-bold">{stock ?? '—'}</p></div>
+          <div className="bg-white rounded-2xl p-4 shadow"><p className="text-xs text-slate-500">Book titles</p><p className="text-2xl font-bold">{titles ?? '—'}</p></div>
           <div className="bg-white rounded-2xl p-4 shadow"><p className="text-xs text-slate-500">Owed by customers</p><p className="text-2xl font-bold">{owed != null ? `₦${owed.toLocaleString()}` : '—'}</p></div>
         </div>
       )}
+      {isManager && <SalesChart />}
     </div>
   )
 }
