@@ -262,7 +262,7 @@ Balance (high → low)
 </button>
 </div>
       {msg && <p className="text-sm text-red-600">{msg}</p>}
-      <div className="space-y-2">
+      <div className="grid gap-2 lg:grid-cols-2 xl:grid-cols-3">
         {filtered.map((c) => {
           const bal = balances[c.id] || 0
           return (

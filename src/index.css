@@ -13,13 +13,22 @@ body {
 }
 
 @layer components {
+  /* Clears the fixed bottom nav on mobile; desktop uses the side rail instead */
+  .app-main {
+    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+  @media (min-width: 1024px) {
+    .app-main { padding-bottom: 2rem; }
+  }
+
   /* Bottom sheet: always above the nav, never hidden behind it */
   .sheet-backdrop {
-    @apply fixed inset-0 z-50 bg-black/40 flex items-end justify-center;
+    @apply fixed inset-0 z-50 bg-black/40 flex items-end justify-center lg:items-center;
   }
   .sheet-panel {
     @apply bg-white w-full max-w-md rounded-t-3xl px-5 pt-5 space-y-3
-           max-h-[85dvh] overflow-y-auto overscroll-contain;
+           max-h-[85dvh] overflow-y-auto overscroll-contain
+           lg:rounded-3xl lg:max-h-[80dvh];
     padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
   }
   .toast-in {

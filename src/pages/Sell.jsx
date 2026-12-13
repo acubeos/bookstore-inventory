@@ -175,7 +175,7 @@ export default function Sell() {
   })
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 lg:max-w-2xl">
       <h1 className="text-lg font-bold">New Sale</h1>
       {!online && (
         <p className="text-sm bg-slate-200 rounded-xl px-3 py-2">

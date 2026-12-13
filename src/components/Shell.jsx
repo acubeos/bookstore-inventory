@@ -68,11 +68,16 @@ const navItem = ({ isActive }) =>
     isActive ? 'text-[#1e3a5f]' : 'text-slate-400'
   }`
 
+const sideItem = ({ isActive }) =>
+  `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+    isActive ? 'bg-[#1e3a5f] text-white' : 'text-slate-600 hover:bg-slate-100'
+  }`
+
 export default function Shell({ children }) {
   const { profile, signOut } = useAuth()
   return (
-    <div className="min-h-dvh flex flex-col max-w-md mx-auto bg-slate-50">
-      <header className="sticky top-0 z-30 bg-[#1e3a5f] text-white px-4 py-3 flex justify-between items-center gap-2">
+    <div className="min-h-dvh flex flex-col max-w-md lg:max-w-6xl mx-auto bg-slate-50 lg:flex-row">
+      <header className="sticky top-0 z-30 bg-[#1e3a5f] text-white px-4 py-3 flex justify-between items-center gap-2 lg:hidden">
         <span className="font-bold shrink-0">📚 Bookstore</span>
         <div className="flex items-center gap-2 min-w-0">
           {profile ? (
@@ -87,12 +92,28 @@ export default function Shell({ children }) {
       </header>
 
       {/* Bottom padding clears the fixed nav + iOS home indicator */}
-      <main className="flex-1 p-4" style={{ paddingBottom: 'calc(5.5rem + env(safe-area-inset-bottom))' }}>
-        {children}
+      <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:shrink-0 lg:border-r lg:border-slate-200 lg:bg-white lg:sticky lg:top-0 lg:h-dvh lg:p-4 lg:gap-1">
+<span className="font-bold text-[#1e3a5f] px-3 pb-3">📚 Bookstore</span>
+{NAV.map(({ to, label, Icon }) => (
+<NavLink key={to} to={to} end={to === '/'} className={sideItem}>
+<Icon />
+{label}
+</NavLink>
+))}
+<div className="mt-auto px-3 pt-4 border-t border-slate-200">
+<p className="text-xs text-slate-500 truncate">{profile ? `${profile.name} (${profile.role})` : '…'}</p>
+<button onClick={signOut} className="mt-2 w-full text-xs border border-slate-300 rounded-lg px-2 py-1.5 text-slate-600">
+Logout
+</button>
+</div>
+</aside>
+
+<main className="app-main flex-1 p-4 lg:p-8 lg:min-w-0">      
+{children}
       </main>
 
       <nav
-        className="fixed bottom-0 inset-x-0 z-40 max-w-md mx-auto bg-white border-t border-slate-200 flex"
+        className="fixed bottom-0 inset-x-0 z-40 max-w-md mx-auto bg-white border-t border-slate-200 flex lg:hidden"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
         {NAV.map(({ to, label, Icon }) => (

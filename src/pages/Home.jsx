@@ -30,7 +30,7 @@ export default function Home() {
       {loading ? (
         <SkeletonStatCards />
       ) : (
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="bg-white rounded-2xl p-4 shadow"><p className="text-xs text-slate-500">Book titles</p><p className="text-2xl font-bold">{titles ?? '—'}</p></div>
           <div className="bg-white rounded-2xl p-4 shadow"><p className="text-xs text-slate-500">Owed by customers</p><p className="text-2xl font-bold">{owed != null ? `₦${owed.toLocaleString()}` : '—'}</p></div>
         </div>

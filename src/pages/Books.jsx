@@ -109,7 +109,7 @@ return (
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="bg-white rounded-2xl p-3 shadow"><p className="text-xs text-slate-500">Titles</p><p className="text-xl font-bold">{search ? total : stats.titles}</p></div>
         <div className="bg-white rounded-2xl p-3 shadow"><p className="text-xs text-slate-500">Units in stock</p><p className="text-xl font-bold">{totalStock}</p></div>
       </div>
@@ -122,7 +122,7 @@ return (
 
       {msg && <p className="text-sm text-red-600">{msg}</p>}
 
-      <div className="space-y-2">
+      <div className="grid gap-2 lg:grid-cols-2 xl:grid-cols-3">
         {filtered.map((b) => {
           const low = b.stock_qty <= b.low_stock_threshold
           return (

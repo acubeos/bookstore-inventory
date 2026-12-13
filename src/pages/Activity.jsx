@@ -117,7 +117,7 @@ const pageCount = Math.ceil(total / PAGE_SIZE)
       {loading ? (
         <SkeletonList rows={6} lines={2} />
       ) : (
-        <div className="space-y-2">
+        <div className="grid gap-2 lg:grid-cols-2 xl:grid-cols-3">
           {log.map((a) => (
             <div key={a.id} className="bg-white rounded-xl p-3 shadow text-sm">
               <p>
