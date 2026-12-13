@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { Skeleton } from './Skeleton'
 
 const link = ({ isActive }) =>
   `flex-1 py-3 text-center text-xs font-medium ${isActive ? 'text-[#1e3a5f] font-bold' : 'text-slate-500'}`
@@ -11,7 +12,11 @@ export default function Shell({ children }) {
       <header className="sticky top-0 z-30 bg-[#1e3a5f] text-white px-4 py-3 flex justify-between items-center gap-2">
         <span className="font-bold shrink-0">📚 Bookstore</span>
         <div className="flex items-center gap-2 min-w-0">
-          <span className="text-xs opacity-80 truncate">{profile?.name} ({profile?.role})</span>
+          {profile ? (
+            <span className="text-xs opacity-80 truncate">{profile.name} ({profile.role})</span>
+          ) : (
+            <Skeleton className="h-3 w-24 bg-white/30" />
+          )}
           <button onClick={signOut} className="text-xs border border-white/40 rounded-lg px-2 py-1 shrink-0">
             Logout
           </button>
