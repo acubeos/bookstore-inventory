@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { SkeletonStatCards } from '../components/Skeleton'
 import SalesChart from '../components/SalesChart'
+import TopBooks from '../components/TopBooks'
 import { useAuth } from '../auth/AuthContext'
 
 export default function Home() {
@@ -35,6 +36,7 @@ export default function Home() {
         </div>
       )}
       {isManager && <SalesChart />}
+      {isManager && <TopBooks />}
     </div>
   )
 }
