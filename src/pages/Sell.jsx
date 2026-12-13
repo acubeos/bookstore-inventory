@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useOfflineQueue } from '../lib/offlineQueue'
 import NumberInput from '../components/NumberInput'
+import SearchSelect from '../components/SearchSelect'
 
 export default function Sell() {
   const [books, setBooks] = useState([])
@@ -148,6 +149,29 @@ export default function Sell() {
     }
   }
 
+  const customerOptions = customers.map((c) => {
+    const bal = balances[c.id] || 0
+    const cr = Number(c.credit_balance || 0)
+    const status = bal > 0 ? `owes ₦${bal.toLocaleString()}` : cr > 0 ? `₦${cr.toLocaleString()} credit` : 'settled'
+    return {
+      value: c.id,
+      label: c.name,
+      sub: [c.phone, status].filter(Boolean).join(' · '),
+      keywords: c.phone || ''
+    }
+  })
+
+  const bookOptions = books.map((b) => {
+    const left = b.stock_qty - inCartQty(b.id)
+    return {
+      value: b.id,
+      label: b.title,
+      sub: `₦${Number(b.sale_price).toLocaleString()} · ${left} left${b.author ? ` · ${b.author}` : ''}`,
+      keywords: `${b.author || ''} ${b.isbn || ''}`,
+      disabled: left < 1
+    }
+  })
+
   return (
     <div className="space-y-3">
       <h1 className="text-lg font-bold">New Sale</h1>
@@ -206,10 +230,14 @@ export default function Sell() {
       {ok && <p className="text-sm text-green-700 bg-green-50 rounded-xl px-3 py-2">{ok}</p>}
 
       <form onSubmit={submit} className="bg-white rounded-2xl p-4 shadow space-y-3">
-        <select className="w-full border rounded-xl p-3 bg-white" value={customerId} onChange={(e) => setCustomerId(e.target.value)} required>
-          <option value="">— Select customer —</option>
-          {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
+        <SearchSelect
+          placeholder="— Select customer —"
+          searchPlaceholder="Search name or phone…"
+          emptyText="No customer matches"
+          value={customerId}
+          onChange={setCustomerId}
+          options={customerOptions}
+        />
 
         {customer && (
           <div className="text-sm rounded-xl px-3 py-2 bg-slate-50">
@@ -219,16 +247,15 @@ export default function Sell() {
           </div>
         )}
 
-        <div className="flex gap-2">
-          <select className="flex-1 min-w-0 border rounded-xl p-3 bg-white" value={bookId} onChange={(e) => setBookId(e.target.value)}>
-            <option value="">— Select book —</option>
-            {books.map((b) => (
-              <option key={b.id} value={b.id} disabled={b.stock_qty - inCartQty(b.id) < 1}>
-                {b.title} — ₦{Number(b.sale_price).toLocaleString()} ({b.stock_qty - inCartQty(b.id)} left)
-              </option>
-            ))}
-          </select>
-        </div>
+        <SearchSelect
+          placeholder="— Select book —"
+          searchPlaceholder="Search title, author or ISBN…"
+          emptyText="No book matches"
+          value={bookId}
+          onChange={setBookId}
+          options={bookOptions}
+        />
+
         <div className="flex gap-2">
           <NumberInput className="w-20 border rounded-xl p-3" decimals={false}
             value={qty} onChange={(v) => setQty(v)} />
