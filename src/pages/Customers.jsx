@@ -20,6 +20,7 @@ export default function Customers() {
   const [payAmount, setPayAmount] = useState('')
   const [msg, setMsg] = useState('')
 const [loading, setLoading] = useState(true)
+const [sortBy, setSortBy] = useState('name')
 
   const load = async () => {
     const { data } = await supabase.from('customers').select('*').order('name')
@@ -86,9 +87,17 @@ setLoading(false)
     if (!error) { setPayAmount(''); load(); openDetail({ ...selected }) }
   }
 
-  const filtered = customers.filter((c) =>
+  const filtered = customers
+.filter((c) =>
     (c.name + ' ' + (c.phone || '')).toLowerCase().includes(search.toLowerCase())
   )
+  .sort((a, b) => {
+    if (sortBy === 'balance') {
+      const diff = (balances[b.id] || 0) - (balances[a.id] || 0)
+      if (diff !== 0) return diff
+    }
+    return a.name.localeCompare(b.name)
+  })
   const totalOwed = Object.values(balances).reduce((s, b) => s + Math.max(0, b), 0)
 
   if (loading) {
@@ -216,6 +225,18 @@ setLoading(false)
       </div>
       <input className="w-full border rounded-xl p-3 bg-white" placeholder="🔍 Search name or phone…"
         value={search} onChange={(e) => setSearch(e.target.value)} />
+
+<div className="flex gap-2 text-sm items-center">
+<span className="text-slate-500">Sort:</span>
+<button type="button" onClick={() => setSortBy('name')}
+className={`px-3 py-1.5 rounded-lg border font-medium ${sortBy === 'name' ? 'bg-[#1e3a5f] text-white border-[#1e3a5f]' : 'bg-white'}`}>
+Name A–Z
+</button>
+<button type="button" onClick={() => setSortBy('balance')}
+className={`px-3 py-1.5 rounded-lg border font-medium ${sortBy === 'balance' ? 'bg-[#1e3a5f] text-white border-[#1e3a5f]' : 'bg-white'}`}>
+Balance (high → low)
+</button>
+</div>
       {msg && <p className="text-sm text-red-600">{msg}</p>}
       <div className="space-y-2">
         {filtered.map((c) => {
