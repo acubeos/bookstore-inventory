@@ -17,6 +17,7 @@ export default function Customers() {
   const [showForm, setShowForm] = useState(false)
   const [selected, setSelected] = useState(null)
   const [history, setHistory] = useState([])
+const [historyLoading, setHistoryLoading] = useState(false)
   const [payAmount, setPayAmount] = useState('')
   const [msg, setMsg] = useState('')
 const [loading, setLoading] = useState(true)
@@ -46,11 +47,21 @@ setLoading(false)
 
   const openDetail = async (c) => {
     setSelected(c)
-    const { data: s } = await supabase.from('sales').select('*, books(title)').eq('customer_id', c.id).order('sold_at', { ascending: false })
-    const { data: p } = await supabase.from('payments').select('*').eq('customer_id', c.id).order('recorded_at', { ascending: false })
-    const merged = [...(s || []).map((x) => ({ ...x, kind: 'sale' })), ...(p || []).map((x) => ({ ...x, kind: 'payment' }))]
-    merged.sort((a, b) => new Date(b.sold_at || b.recorded_at) - new Date(a.sold_at || a.recorded_at))
-    setHistory(merged)
+    setHistory([])
+    setHistoryLoading(true)
+    try {
+      const [sRes, pRes] = await Promise.all([
+        supabase.from('sales').select('*, books(title)').eq('customer_id', c.id).order('sold_at', { ascending: false }),
+        supabase.from('payments').select('*').eq('customer_id', c.id).order('recorded_at', { ascending: false })
+      ])
+      const merged = [...(sRes.data || []).map((x) => ({ ...x, kind: 'sale' })), ...(pRes.data || []).map((x) => ({ ...x, kind: 'payment' }))]
+      merged.sort((a, b) => new Date(b.sold_at || b.recorded_at) - new Date(a.sold_at || a.recorded_at))
+      setHistory(merged)
+      if (sRes.error) setMsg(sRes.error.message)
+      else if (pRes.error) setMsg(pRes.error.message)
+    } finally {
+      setHistoryLoading(false)
+    }
   }
 
   const save = async (e) => {
@@ -193,6 +204,9 @@ setLoading(false)
           <button className="bg-[#1e3a5f] text-white rounded-xl px-4 font-semibold" type="submit">Add</button>
         </form>
         <h2 className="font-semibold text-sm">History</h2>
+        {historyLoading ? (
+          <SkeletonList rows={4} lines={2} />
+        ) : (
         <div className="space-y-2">
           {history.map((h) => (
             <div key={h.kind + h.id} className="bg-white rounded-xl p-3 shadow text-sm">
@@ -207,6 +221,7 @@ setLoading(false)
           ))}
           {history.length === 0 && <p className="text-sm text-slate-500">No transactions yet.</p>}
         </div>
+        )}
         {customerSheet}
       </div>
     )
