@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import { useOfflineQueue } from '../lib/offlineQueue'
 import { useAuth } from '../auth/AuthContext'
 import NumberInput from '../components/NumberInput'
+import { SkeletonStatCards, SkeletonList, SkeletonSearch } from '../components/Skeleton'
 
 const empty = { name: '', phone: '', address: '', notes: '' }
 
@@ -18,6 +19,7 @@ export default function Customers() {
   const [history, setHistory] = useState([])
   const [payAmount, setPayAmount] = useState('')
   const [msg, setMsg] = useState('')
+const [loading, setLoading] = useState(true)
 
   const load = async () => {
     const { data } = await supabase.from('customers').select('*').order('name')
@@ -25,7 +27,8 @@ export default function Customers() {
       setCustomers(data)
       const { data: bal } = await supabase.from('customer_balances').select('*')
       if (bal) setBalances(Object.fromEntries(bal.map((b) => [b.customer_id, Number(b.balance)])))
-    }
+}
+setLoading(false)
   }
 
   const { online, pendingCount, pending, failed, syncing, enqueue, sync, removeOp } = useOfflineQueue(load)
@@ -87,6 +90,19 @@ export default function Customers() {
     (c.name + ' ' + (c.phone || '')).toLowerCase().includes(search.toLowerCase())
   )
   const totalOwed = Object.values(balances).reduce((s, b) => s + Math.max(0, b), 0)
+
+  if (loading) {
+    return (
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h1 className="text-lg font-bold">Customers</h1>
+        </div>
+        <SkeletonStatCards count={1} />
+        <SkeletonSearch />
+        <SkeletonList rows={5} lines={2} />
+      </div>
+    )
+  }
 
   // Rendered in both the list and detail views so Edit works from either.
   const customerSheet = showForm && (

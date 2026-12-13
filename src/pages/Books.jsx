@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthContext'
 import NumberInput from '../components/NumberInput'
+import { SkeletonStatCards, SkeletonList, SkeletonSearch } from '../components/Skeleton'
 
 const empty = { title: '', author: '', isbn: '', cost_price: '', sale_price: '', stock_qty: '', low_stock_threshold: 5 }
 
@@ -13,10 +14,12 @@ export default function Books() {
   const [editing, setEditing] = useState(null)
   const [showForm, setShowForm] = useState(false)
   const [msg, setMsg] = useState('')
+const [loading, setLoading] = useState(true)
 
   const load = async () => {
     const { data, error } = await supabase.from('books').select('*').order('title')
     if (!error) setBooks(data)
+setLoading(false)
   }
 
   useEffect(() => {
@@ -63,6 +66,19 @@ export default function Books() {
   )
   const totalStock = books.reduce((s, b) => s + b.stock_qty, 0)
   const lowCount = books.filter((b) => b.stock_qty <= b.low_stock_threshold).length
+
+if (loading) {
+return (
+<div className="space-y-3">
+<div className="flex items-center justify-between">
+<h1 className="text-lg font-bold">Books</h1>
+</div>
+<SkeletonStatCards />
+<SkeletonSearch />
+<SkeletonList rows={5} lines={3} />
+</div>
+)
+}
 
   return (
     <div className="space-y-3">
