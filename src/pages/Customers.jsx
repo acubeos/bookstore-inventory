@@ -25,6 +25,8 @@ const [loading, setLoading] = useState(true)
 const [sortBy, setSortBy] = useState('name')
 const [page, setPage] = useState(0)
 const [total, setTotal] = useState(0)
+const [printRows, setPrintRows] = useState([])
+const [printing, setPrinting] = useState(false)
 
   const load = async (p = page, q = search, sb = sortBy) => {
     const term = escParam(q.trim())
@@ -119,6 +121,48 @@ const pageCount = Math.ceil(total / PAGE_SIZE)
 
   const filtered = sortBy === 'balance' ? [...customers].sort((a, b) => (balances[b.id] || 0) - (balances[a.id] || 0)) : customers
   const totalOwed = Object.values(balances).reduce((s, b) => s + Math.max(0, b), 0)
+
+ const printDebtors = async () => {
+  setPrinting(true)
+  setMsg('')
+  try {
+   const term = escParam(search.trim())
+   let q = supabase.from('customers').select('id,name,phone,address,credit_balance')
+   if (term) q = q.or(`name.ilike.%${term}%,phone.ilike.%${term}%`)
+   const { data: all, error: cErr } = await q.order('name')
+   if (cErr) { setMsg(cErr.message); return }
+   const { data: bal, error: bErr } = await supabase.from('customer_balances').select('*')
+   if (bErr) { setMsg(bErr.message); return }
+   const balMap = Object.fromEntries((bal || []).map((b) => [b.customer_id, Number(b.balance)]))
+   const rows = (all || []).map((c) => ({ ...c, balance: balMap[c.id] || 0 })).filter((c) => c.balance > 0).sort((a, b) => b.balance - a.balance)
+   setPrintRows(rows)
+   setTimeout(() => window.print(), 50)
+  } finally { setPrinting(false) }
+ }
+
+ useEffect(() => {
+  const clear = () => setPrintRows([])
+  window.addEventListener('afterprint', clear)
+  return () => window.removeEventListener('afterprint', clear)
+ }, [])
+
+ const printTotal = printRows.reduce((s, c) => s + c.balance, 0)
+ const printArea = (
+  <div className="print-area">
+   <h1>Outstanding Customer Balances</h1>
+   <p className="meta">Printed {new Date().toLocaleString()}{search.trim() ? ` · Search: "${search.trim()}"` : ''}</p>
+   <table>
+    <thead><tr><th>#</th><th>Customer</th><th>Phone</th><th>Address</th><th className="num">Outstanding (NGN)</th></tr></thead>
+    <tbody>
+     {printRows.map((c, i) => (
+      <tr key={c.id}><td>{i + 1}</td><td>{c.name}</td><td>{c.phone || '-'}</td><td>{c.address || '-'}</td><td className="num">{c.balance.toLocaleString()}</td></tr>
+     ))}
+     {printRows.length === 0 && <tr><td colSpan="5">No customers with outstanding balances.</td></tr>}
+    </tbody>
+   </table>
+   <p className="total">Total outstanding: NGN {printTotal.toLocaleString()} ({printRows.length} customer{printRows.length === 1 ? '' : 's'})</p>
+  </div>
+ )
 
   if (loading) {
     return (
@@ -240,8 +284,11 @@ const pageCount = Math.ceil(total / PAGE_SIZE)
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <h1 className="text-lg font-bold">Customers</h1>
-        <button onClick={() => { setForm(empty); setEditing(null); setShowForm(true) }}
-          className="bg-[#1e3a5f] text-white text-sm font-semibold rounded-xl px-4 py-2">+ Add</button>
+        <div className="flex gap-2">
+          <button onClick={printDebtors} disabled={printing} className="bg-white border border-[#1e3a5f] text-[#1e3a5f] text-sm font-semibold rounded-xl px-4 py-2 disabled:opacity-60">Print debtors</button>
+          <button onClick={() => { setForm(empty); setEditing(null); setShowForm(true) }} className="bg-[#1e3a5f] text-white text-sm font-semibold rounded-xl px-4 py-2">+ Add</button>
+        </div>
+        {printArea}
       </div>
       <div className="bg-white rounded-2xl p-3 shadow">
         <p className="text-xs text-slate-500">Total owed by all customers</p>
