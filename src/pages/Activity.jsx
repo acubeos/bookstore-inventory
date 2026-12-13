@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { SkeletonList } from '../components/Skeleton'
+import Pager, { PAGE_SIZE } from '../components/Pager'
 
 const iso = (d) => {
   const y = d.getFullYear()
@@ -28,18 +29,21 @@ export default function Activity() {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [preset, setPreset] = useState('all')
+const [page, setPage] = useState(0)
+const [total, setTotal] = useState(0)
 
   useEffect(() => {
     let cancelled = false
     setLoading(true)
 
     const load = async () => {
-      let q = supabase.from('activity_log').select('*').order('created_at', { ascending: false }).limit(200)
+      let q = supabase.from('activity_log').select('*', { count: 'exact' }).order('created_at', { ascending: false })
       if (from) q = q.gte('created_at', `${from}T00:00:00`)
       if (to) q = q.lte('created_at', `${to}T23:59:59.999`)
-      const { data } = await q
+      const { data, count } = await q.range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1)
       if (cancelled) return
       setLog(data || [])
+setTotal(count || 0)
       setLoading(false)
     }
 
@@ -48,7 +52,11 @@ export default function Activity() {
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'activity_log' }, load)
       .subscribe()
     return () => { cancelled = true; supabase.removeChannel(ch) }
-  }, [from, to])
+  }, [from, to, page])
+
+useEffect(() => { setPage(0) }, [from, to])
+
+const pageCount = Math.ceil(total / PAGE_SIZE)
 
   const applyPreset = (p) => {
     setPreset(p.key)
@@ -126,6 +134,7 @@ export default function Activity() {
               {from || to ? 'No activity in this date range.' : 'No activity yet. Record a sale or payment to see it here.'}
             </p>
           )}
+<Pager page={page} pageCount={pageCount} total={total} onPage={(p) => { setPage(p); window.scrollTo({ top: 0 }) }} />
         </div>
       )}
     </div>

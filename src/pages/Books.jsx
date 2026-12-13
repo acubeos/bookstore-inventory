@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthContext'
 import NumberInput from '../components/NumberInput'
 import { SkeletonStatCards, SkeletonList, SkeletonSearch } from '../components/Skeleton'
+import Pager, { PAGE_SIZE, SearchInput, escParam } from '../components/Pager'
 
 const empty = { title: '', author: '', isbn: '', cost_price: '', sale_price: '', stock_qty: '', low_stock_threshold: 5 }
 
@@ -15,20 +16,38 @@ export default function Books() {
   const [showForm, setShowForm] = useState(false)
   const [msg, setMsg] = useState('')
 const [loading, setLoading] = useState(true)
+const [page, setPage] = useState(0)
+const [total, setTotal] = useState(0)
+const [stats, setStats] = useState({ titles: 0, units: 0, low: 0 })
 
-  const load = async () => {
-    const { data, error } = await supabase.from('books').select('*').order('title')
-    if (!error) setBooks(data)
+  const load = async (p = page, q = search) => {
+    const term = escParam(q.trim())
+    let query = supabase.from('books').select('*', { count: 'exact' }).order('title')
+    if (term) query = query.or(`title.ilike.%${term}%,author.ilike.%${term}%,isbn.ilike.%${term}%`)
+    const { data, error, count } = await query.range(p * PAGE_SIZE, p * PAGE_SIZE + PAGE_SIZE - 1)
+    if (!error) { setBooks(data || []); setTotal(count || 0) }
 setLoading(false)
+  }
+
+  const loadStats = async () => {
+    const { data } = await supabase.from('books').select('stock_qty,low_stock_threshold')
+    if (data) setStats({ titles: data.length, units: data.reduce((s, b) => s + b.stock_qty, 0), low: data.filter((b) => b.stock_qty <= b.low_stock_threshold).length })
   }
 
   useEffect(() => {
     load()
+    loadStats()
     const ch = supabase.channel('books-live')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'books' }, load)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'books' }, () => { load(); loadStats() })
       .subscribe()
     return () => supabase.removeChannel(ch)
-  }, [])
+  }, [page])
+
+  useEffect(() => {
+    setPage(0)
+    const t = setTimeout(() => load(0, search), 400)
+    return () => clearTimeout(t)
+  }, [search])
 
   const openAdd = () => { setForm(empty); setEditing(null); setShowForm(true) }
   const openEdit = (b) => {
@@ -61,11 +80,10 @@ setLoading(false)
     if (!error) load()
   }
 
-  const filtered = books.filter((b) =>
-    (b.title + ' ' + b.author + ' ' + (b.isbn || '')).toLowerCase().includes(search.toLowerCase())
-  )
-  const totalStock = books.reduce((s, b) => s + b.stock_qty, 0)
-  const lowCount = books.filter((b) => b.stock_qty <= b.low_stock_threshold).length
+  const filtered = books
+  const totalStock = stats.units
+  const lowCount = stats.low
+  const pageCount = Math.ceil(total / PAGE_SIZE)
 
 if (loading) {
 return (
@@ -92,7 +110,7 @@ return (
       </div>
 
       <div className="grid grid-cols-2 gap-3">
-        <div className="bg-white rounded-2xl p-3 shadow"><p className="text-xs text-slate-500">Titles</p><p className="text-xl font-bold">{books.length}</p></div>
+        <div className="bg-white rounded-2xl p-3 shadow"><p className="text-xs text-slate-500">Titles</p><p className="text-xl font-bold">{search ? total : stats.titles}</p></div>
         <div className="bg-white rounded-2xl p-3 shadow"><p className="text-xs text-slate-500">Units in stock</p><p className="text-xl font-bold">{totalStock}</p></div>
       </div>
       {lowCount > 0 && (
@@ -128,6 +146,7 @@ return (
           )
         })}
         {filtered.length === 0 && <p className="text-sm text-slate-500 text-center py-6">No books yet. {isManager && 'Tap + Add to create one.'}</p>}
+<Pager page={page} pageCount={pageCount} total={total} onPage={(p) => { setPage(p); window.scrollTo({ top: 0 }) }} />
       </div>
 
       {showForm && (

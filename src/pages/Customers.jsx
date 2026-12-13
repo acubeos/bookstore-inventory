@@ -4,6 +4,7 @@ import { useOfflineQueue } from '../lib/offlineQueue'
 import { useAuth } from '../auth/AuthContext'
 import NumberInput from '../components/NumberInput'
 import { SkeletonStatCards, SkeletonList, SkeletonSearch } from '../components/Skeleton'
+import Pager, { PAGE_SIZE, SearchInput, escParam } from '../components/Pager'
 
 const empty = { name: '', phone: '', address: '', notes: '' }
 
@@ -22,11 +23,21 @@ const [historyLoading, setHistoryLoading] = useState(false)
   const [msg, setMsg] = useState('')
 const [loading, setLoading] = useState(true)
 const [sortBy, setSortBy] = useState('name')
+const [page, setPage] = useState(0)
+const [total, setTotal] = useState(0)
 
-  const load = async () => {
-    const { data } = await supabase.from('customers').select('*').order('name')
+  const load = async (p = page, q = search, sb = sortBy) => {
+    const term = escParam(q.trim())
+let query = supabase.from('customers').select('*', { count: 'exact' })
+if (term) query = query.or(`name.ilike.%${term}%,phone.ilike.%${term}%`)
+query = query.order('name')
+const { data, count, error } = await query.range(p * PAGE_SIZE, p * PAGE_SIZE + PAGE_SIZE - 1)
+if (error) setMsg(error.message)
+const rows = data || []
+setTotal(count || 0)
+const dataOut = rows
     if (data) {
-      setCustomers(data)
+      setCustomers(dataOut)
       const { data: bal } = await supabase.from('customer_balances').select('*')
       if (bal) setBalances(Object.fromEntries(bal.map((b) => [b.customer_id, Number(b.balance)])))
 }
@@ -43,7 +54,15 @@ setLoading(false)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'payments' }, load)
       .subscribe()
     return () => supabase.removeChannel(ch)
-  }, [])
+  }, [page])
+
+useEffect(() => {
+setPage(0)
+const t = setTimeout(() => load(0, search, sortBy), 400)
+return () => clearTimeout(t)
+}, [search, sortBy])
+
+const pageCount = Math.ceil(total / PAGE_SIZE)
 
   const openDetail = async (c) => {
     setSelected(c)
@@ -98,17 +117,7 @@ setLoading(false)
     if (!error) { setPayAmount(''); load(); openDetail({ ...selected }) }
   }
 
-  const filtered = customers
-.filter((c) =>
-    (c.name + ' ' + (c.phone || '')).toLowerCase().includes(search.toLowerCase())
-  )
-  .sort((a, b) => {
-    if (sortBy === 'balance') {
-      const diff = (balances[b.id] || 0) - (balances[a.id] || 0)
-      if (diff !== 0) return diff
-    }
-    return a.name.localeCompare(b.name)
-  })
+  const filtered = sortBy === 'balance' ? [...customers].sort((a, b) => (balances[b.id] || 0) - (balances[a.id] || 0)) : customers
   const totalOwed = Object.values(balances).reduce((s, b) => s + Math.max(0, b), 0)
 
   if (loading) {
@@ -270,6 +279,7 @@ Balance (high → low)
           )
         })}
         {filtered.length === 0 && <p className="text-sm text-slate-500 text-center py-6">No customers yet.</p>}
+<Pager page={page} pageCount={pageCount} total={total} onPage={(p) => { setPage(p); window.scrollTo({ top: 0 }) }} />
       </div>
 
       {customerSheet}
