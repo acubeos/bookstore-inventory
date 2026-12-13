@@ -7,6 +7,11 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 @layer components {
   /* Bottom sheet: always above the nav, never hidden behind it */
   .sheet-backdrop {
@@ -17,6 +22,10 @@ body {
            max-h-[85dvh] overflow-y-auto overscroll-contain;
     padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
   }
+  .toast-in {
+    animation: toast-in 0.18s ease-out;
+  }
+
   /* Sticky action row inside a sheet so the primary button is always reachable */
   .sheet-actions {
     @apply sticky bottom-0 bg-white pt-3 -mx-5 px-5;

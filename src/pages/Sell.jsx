@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import { useOfflineQueue } from '../lib/offlineQueue'
 import NumberInput from '../components/NumberInput'
 import SearchSelect from '../components/SearchSelect'
+import Toast from '../components/Toast'
 
 export default function Sell() {
   const [books, setBooks] = useState([])
@@ -16,6 +17,7 @@ export default function Sell() {
   const [paid, setPaid] = useState('')
   const [msg, setMsg] = useState('')
   const [ok, setOk] = useState('')
+  const [toast, setToast] = useState('')
 
   const load = async () => {
     const { data: b } = await supabase.from('books').select('*').order('title')
@@ -98,8 +100,8 @@ export default function Sell() {
   const submit = async (e) => {
     e.preventDefault()
     setMsg(''); setOk('')
-    if (!customerId) return setMsg('Pick a customer.')
-    if (cart.length === 0) return setMsg('Add at least one book to the cart.')
+    if (!customerId) return setToast('Select a customer first')
+    if (cart.length === 0) return setToast('Add to cart — pick a book and tap “+ Add to cart”')
     const payload = {
       p_customer_id: customerId,
       p_items: cart.map((i) => ({ book_id: i.book_id, qty: i.qty, unit_price: i.unit_price })),
@@ -309,8 +311,7 @@ export default function Sell() {
             value={paid} onChange={(v) => setPaid(v)} placeholder={afterCredit ? String(afterCredit) : '0'} />
         </label>
 
-        <button className="w-full bg-[#1e3a5f] text-white rounded-xl p-3 font-semibold" type="submit"
-          disabled={cart.length === 0 || !customerId}>
+        <button className="w-full bg-[#1e3a5f] text-white rounded-xl p-3 font-semibold" type="submit">
           Record sale{cart.length > 0 && ` — ₦${subtotal.toLocaleString()}`}
         </button>
       </form>
@@ -345,6 +346,8 @@ export default function Sell() {
         })}
         {today.length === 0 && <p className="text-sm text-slate-500 text-center py-4">No sales today yet.</p>}
       </div>
+
+      <Toast message={toast} onClose={() => setToast('')} />
     </div>
   )
 }
