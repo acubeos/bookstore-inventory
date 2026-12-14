@@ -55,12 +55,26 @@ const LogIcon = () => (
   </svg>
 )
 
+const TeamIcon = () => (
+  <svg {...iconProps}>
+    <path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+    <circle cx="9.5" cy="7.5" r="3.5" />
+    <path d="M22 21v-2a4 4 0 0 0-3-3.9" />
+    <path d="M16 4.1a3.5 3.5 0 0 1 0 6.8" />
+  </svg>
+)
+
 const NAV = [
   { to: '/', label: 'Home', Icon: HomeIcon },
   { to: '/books', label: 'Books', Icon: BooksIcon },
   { to: '/customers', label: 'Customers', Icon: CustomersIcon },
   { to: '/sell', label: 'Sell', Icon: SellIcon },
   { to: '/activity', label: 'Log', Icon: LogIcon }
+]
+
+const MANAGER_NAV = [
+  ...NAV,
+  { to: '/team', label: 'Team', Icon: TeamIcon }
 ]
 
 const navItem = ({ isActive }) =>
@@ -74,7 +88,8 @@ const sideItem = ({ isActive }) =>
   }`
 
 export default function Shell({ children }) {
-  const { profile, signOut } = useAuth()
+  const { profile, signOut, isManager } = useAuth()
+const nav = isManager ? MANAGER_NAV : NAV
   return (
     <div className="min-h-dvh flex flex-col max-w-md lg:max-w-6xl mx-auto bg-slate-50 lg:flex-row">
       <header className="sticky top-0 z-30 bg-[#1e3a5f] text-white px-4 py-3 flex justify-between items-center gap-2 lg:hidden">
@@ -94,7 +109,7 @@ export default function Shell({ children }) {
       {/* Bottom padding clears the fixed nav + iOS home indicator */}
       <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:shrink-0 lg:border-r lg:border-slate-200 lg:bg-white lg:sticky lg:top-0 lg:h-dvh lg:p-4 lg:gap-1">
 <span className="font-bold text-[#1e3a5f] px-3 pb-3">📚 Bookstore</span>
-{NAV.map(({ to, label, Icon }) => (
+{nav.map(({ to, label, Icon }) => (
 <NavLink key={to} to={to} end={to === '/'} className={sideItem}>
 <Icon />
 {label}
@@ -116,7 +131,7 @@ Logout
         className="fixed bottom-0 inset-x-0 z-40 max-w-md mx-auto bg-white border-t border-slate-200 flex lg:hidden"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
-        {NAV.map(({ to, label, Icon }) => (
+        {nav.map(({ to, label, Icon }) => (
           <NavLink key={to} to={to} end={to === '/'} className={navItem}>
             {({ isActive }) => (
               <>

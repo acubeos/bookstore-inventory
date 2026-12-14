@@ -7,6 +7,7 @@ import Books from './pages/Books'
 import Customers from './pages/Customers'
 import Sell from './pages/Sell'
 import Activity from './pages/Activity'
+import Team from './pages/Team'
 
 function Guard({ children }) {
   const { user, loading } = useAuth()
@@ -25,6 +26,7 @@ export default function App() {
           <Route path="/customers" element={<Guard><Customers /></Guard>} />
           <Route path="/sell" element={<Guard><Sell /></Guard>} />
       <Route path="/activity" element={<Guard><Activity /></Guard>} />
+<Route path="/team" element={<Guard><Team /></Guard>} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
       </BrowserRouter>
