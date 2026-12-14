@@ -13,12 +13,21 @@ body {
 }
 
 @layer components {
-  /* Clears the fixed bottom nav on mobile; desktop uses the side rail instead */
+  /* Clears the fixed bottom nav + pagination row on mobile; desktop uses the side rail instead */
   .app-main {
-    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    padding-bottom: calc(7rem + env(safe-area-inset-bottom));
   }
   @media (min-width: 1024px) {
     .app-main { padding-bottom: 2rem; }
+  }
+
+  /* Pagination row: sits after the last list item, clear of the bottom nav */
+  .pager-bar {
+    margin-top: 0.5rem;
+    padding: 0.5rem;
+    border-radius: 0.75rem;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
   }
 
   /* Bottom sheet: always above the nav, never hidden behind it */

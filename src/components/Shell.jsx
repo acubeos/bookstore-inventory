@@ -108,7 +108,7 @@ Logout
 </div>
 </aside>
 
-<main className="app-main flex-1 p-4 lg:p-8 lg:min-w-0">      
+<main className="app-main flex-1 px-4 pt-4 lg:p-8 lg:min-w-0">      
 {children}
       </main>
 
