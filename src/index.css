@@ -27,6 +27,19 @@ body {
   .app-nav a svg { width: 20px; height: 20px; }
 }
 
+/* Pagination: sticks just above the fixed bottom nav on mobile so it's
+   always reachable; plain static row on desktop */
+.pager-bar {
+position: sticky;
+bottom: calc(4.75rem + env(safe-area-inset-bottom));
+z-index: 20;
+background: rgba(248, 250, 252, 0.92);
+backdrop-filter: blur(4px);
+}
+@media (min-width: 1024px) {
+.pager-bar { position: static; background: none; backdrop-filter: none; }
+}
+
 /* Bottom sheet: always above the nav, never hidden behind it */
   .sheet-backdrop {
     @apply fixed inset-0 z-50 bg-black/40 flex items-end justify-center lg:items-center;
