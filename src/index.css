@@ -21,7 +21,13 @@ body {
     .app-main { padding-bottom: 2rem; }
   }
 
-  /* Bottom sheet: always above the nav, never hidden behind it */
+  /* Very narrow phones: shrink nav labels so all five buttons stay visible */
+@media (max-width: 360px) {
+  .app-nav a { font-size: 9px; }
+  .app-nav a svg { width: 20px; height: 20px; }
+}
+
+/* Bottom sheet: always above the nav, never hidden behind it */
   .sheet-backdrop {
     @apply fixed inset-0 z-50 bg-black/40 flex items-end justify-center lg:items-center;
   }

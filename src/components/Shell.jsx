@@ -64,7 +64,7 @@ const NAV = [
 ]
 
 const navItem = ({ isActive }) =>
-  `flex-1 flex flex-col items-center justify-center gap-1 pt-2 pb-1.5 text-[10px] font-medium transition-colors ${
+  `flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 px-0.5 pt-2 pb-1.5 text-[10px] leading-tight font-medium transition-colors ${
     isActive ? 'text-[#1e3a5f]' : 'text-slate-400'
   }`
 
@@ -77,15 +77,15 @@ export default function Shell({ children }) {
   const { profile, signOut } = useAuth()
   return (
     <div className="min-h-dvh flex flex-col max-w-md lg:max-w-6xl mx-auto bg-slate-50 lg:flex-row">
-      <header className="sticky top-0 z-30 bg-[#1e3a5f] text-white px-4 py-3 flex justify-between items-center gap-2 lg:hidden">
-        <span className="font-bold shrink-0">📚 Bookstore</span>
-        <div className="flex items-center gap-2 min-w-0">
+      <header className="sticky top-0 z-30 bg-[#1e3a5f] text-white px-3 py-2.5 sm:px-4 sm:py-3 flex justify-between items-center gap-2 lg:hidden">
+        <span className="font-bold text-sm sm:text-base shrink-0">📚 Bookstore</span>
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
           {profile ? (
-            <span className="text-xs opacity-80 truncate">{profile.name} ({profile.role})</span>
+            <span className="text-[11px] sm:text-xs opacity-80 truncate">{profile.name} ({profile.role})</span>
           ) : (
-            <Skeleton className="h-3 w-24 bg-white/30" />
+            <Skeleton className="h-3 w-20 sm:w-24 bg-white/30" />
           )}
-          <button onClick={signOut} className="text-xs border border-white/40 rounded-lg px-2 py-1 shrink-0">
+          <button onClick={signOut} className="text-[11px] sm:text-xs border border-white/40 rounded-lg px-2 py-1 shrink-0">
             Logout
           </button>
         </div>
@@ -113,7 +113,7 @@ Logout
       </main>
 
       <nav
-        className="fixed bottom-0 inset-x-0 z-40 max-w-md mx-auto bg-white border-t border-slate-200 flex lg:hidden"
+        className="app-nav fixed bottom-0 inset-x-0 z-40 max-w-md mx-auto bg-white border-t border-slate-200 flex lg:hidden"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
         {NAV.map(({ to, label, Icon }) => (
@@ -121,13 +121,13 @@ Logout
             {({ isActive }) => (
               <>
                 <span
-                  className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
+                  className={`flex h-7 w-10 sm:w-12 items-center justify-center rounded-full transition-colors ${
                     isActive ? 'bg-[#1e3a5f]/10' : ''
                   }`}
                 >
                   <Icon />
                 </span>
-                <span className={isActive ? 'font-semibold' : ''}>{label}</span>
+                <span className={`max-w-full truncate ${isActive ? 'font-semibold' : ''}`}>{label}</span>
               </>
             )}
           </NavLink>
