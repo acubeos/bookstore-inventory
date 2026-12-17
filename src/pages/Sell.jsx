@@ -4,6 +4,7 @@ import { useOfflineQueue } from '../lib/offlineQueue'
 import NumberInput from '../components/NumberInput'
 import SearchSelect from '../components/SearchSelect'
 import Toast from '../components/Toast'
+import InvoiceModal, { buildInvoice } from '../components/InvoiceModal'
 
 export default function Sell() {
   const [books, setBooks] = useState([])
@@ -18,6 +19,7 @@ export default function Sell() {
   const [msg, setMsg] = useState('')
   const [ok, setOk] = useState('')
   const [toast, setToast] = useState('')
+  const [invoice, setInvoice] = useState(null)
 
   const load = async () => {
     const { data: b } = await supabase.from('books').select('*').order('title')
@@ -120,7 +122,7 @@ export default function Sell() {
       setCart([]); setCustomerId(''); setPaid('')
       return
     }
-    const { error } = await supabase.rpc('process_cart_sale', payload)
+    const { data: groupId, error } = await supabase.rpc('process_cart_sale', payload)
     if (error) setMsg(error.message)
     else {
       const parts = []
@@ -129,7 +131,33 @@ export default function Sell() {
       if (newCredit > 0) parts.push(`₦${newCredit.toLocaleString()} saved as credit`)
       if (totalOwedAfter > 0) parts.push(`customer now owes ₦${totalOwedAfter.toLocaleString()}`)
       setOk(`Sale recorded (${cart.length} book${cart.length > 1 ? 's' : ''}).${parts.length ? ' ' + parts.join(' · ') + '.' : ' Fully paid.'}`)
+      // Build the invoice from the rows the RPC just created for this sale group.
+      let inv
+      if (groupId) {
+        const { data: rows } = await supabase.from('sales')
+          .select('qty, unit_price, total, amount_paid, balance_due, books(title)')
+          .eq('sale_group', groupId)
+        if (rows && rows.length) {
+          inv = buildInvoice({
+            invoiceNo: `INV-${String(groupId).slice(0, 8).toUpperCase()}`,
+            rows,
+            customer,
+            cashPaid: paidNum,
+            creditUsed,
+          })
+        }
+      }
+      if (!inv) {
+        inv = buildInvoice({
+          invoiceNo: `INV-${Date.now().toString(36).toUpperCase()}`,
+          rows: cart.map((i) => ({ title: i.title, qty: i.qty, unit_price: i.unit_price, total: i.qty * i.unit_price, amount_paid: 0, balance_due: 0 })),
+          customer,
+          cashPaid: paidNum,
+          creditUsed,
+        })
+      }
       setCart([]); setCustomerId(''); setPaid('')
+      setInvoice(inv)
       load()
     }
   }
@@ -328,6 +356,16 @@ export default function Sell() {
                   ₦{Number(s.total).toLocaleString()} · paid ₦{Number(s.amount_paid).toLocaleString()}
                   {Number(s.balance_due) > 0 && <span className="text-red-600"> · owes ₦{Number(s.balance_due).toLocaleString()}</span>}
                 </p>
+                <button type="button" onClick={() => setInvoice(buildInvoice({
+                  invoiceNo: `INV-${String(s.id).slice(0, 8).toUpperCase()}`,
+                  rows: [s],
+                  customer: customers.find((c) => c.id === s.customer_id) || (s.customers ? { name: s.customers.name } : null),
+                  cashPaid: Number(s.amount_paid),
+                  creditUsed: 0,
+                }))}
+                  className="mt-1 text-xs font-semibold text-[#1e3a5f] underline">
+                  View invoice
+                </button>
               </div>
             )
           }
@@ -341,6 +379,18 @@ export default function Sell() {
                 ₦{gTotal.toLocaleString()} · paid ₦{gPaid.toLocaleString()}
                 {gDue > 0 && <span className="text-red-600"> · owes ₦{gDue.toLocaleString()}</span>}
               </p>
+              {g.group && (
+                <button type="button" onClick={() => setInvoice(buildInvoice({
+                  invoiceNo: `INV-${String(g.group).slice(0, 8).toUpperCase()}`,
+                  rows: g.items,
+                  customer: customers.find((c) => c.id === g.items[0]?.customer_id) || (g.customer ? { name: g.customer } : null),
+                  cashPaid: gPaid,
+                  creditUsed: 0,
+                }))}
+                  className="mt-1 text-xs font-semibold text-[#1e3a5f] underline">
+                  View invoice
+                </button>
+              )}
             </div>
           )
         })}
@@ -348,6 +398,7 @@ export default function Sell() {
       </div>
 
       <Toast message={toast} onClose={() => setToast('')} />
+      <InvoiceModal invoice={invoice} onClose={() => setInvoice(null)} />
     </div>
   )
 }
