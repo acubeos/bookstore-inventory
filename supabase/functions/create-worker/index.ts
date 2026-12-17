@@ -44,7 +44,28 @@ Deno.serve(async (req) => {
 	if (callerProfile?.role !== "manager")
 		return json({ error: "Manager only" }, 403)
 
-	const { name, email, password } = await req.json().catch(() => ({}))
+	const body = await req.json().catch(() => ({}))
+const { action = "create", name, email, password, user_id } = body
+
+// Reset a worker's password.
+if (action === "password") {
+if (!user_id) return json({ error: "user_id is required" }, 400)
+if (!password || password.length < 6)
+return json({ error: "Password must be 6+ characters" }, 400)
+const { data: target } = await admin
+.from("profiles")
+.select("role")
+.eq("user_id", user_id)
+.single()
+if (!target) return json({ error: "Worker not found" }, 404)
+if (target.role === "manager")
+return json({ error: "Managers cannot be changed here" }, 403)
+const { error: pwError } = await admin.auth.admin.updateUserById(user_id, {
+password,
+})
+if (pwError) return json({ error: pwError.message }, 400)
+return json({ ok: true })
+}
 	if (!name?.trim() || !email?.trim() || !password || password.length < 6) {
 		return json(
 			{ error: "Name, email and a password of 6+ characters are required" },

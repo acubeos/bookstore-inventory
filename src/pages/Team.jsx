@@ -16,6 +16,9 @@ const [password, setPassword] = useState('')
 const [busy, setBusy] = useState(false)
 const [msg, setMsg] = useState('')
 const [err, setErr] = useState('')
+const [pwTarget, setPwTarget] = useState(null)
+const [newPassword, setNewPassword] = useState('')
+const [pwBusy, setPwBusy] = useState(false)
 
 const load = useCallback(async () => {
 const { data } = await supabase.from('profiles').select('*').order('name')
@@ -42,6 +45,23 @@ setMsg(`${name.trim()} can now sign in as a worker.`)
 setName(''); setEmail(''); setPassword('')
 setShowForm(false)
 load()
+}
+
+const resetPassword = async (e) => {
+e.preventDefault()
+setPwBusy(true); setErr(''); setMsg('')
+const { data, error } = await supabase.functions.invoke('create-worker', {
+body: { action: 'password', user_id: pwTarget.user_id, password: newPassword },
+})
+setPwBusy(false)
+if (error) {
+let detail = error.message
+try { detail = (await error.context?.json())?.error || detail } catch { /* keep default */ }
+setErr(detail)
+return
+}
+setMsg(`Password updated for ${pwTarget.name}.`)
+setPwTarget(null); setNewPassword('')
 }
 
 if (!isManager) {
@@ -74,14 +94,41 @@ className="bg-[#1e3a5f] text-white text-sm font-semibold rounded-xl px-4 py-2">
 <div key={p.user_id} className="bg-white rounded-2xl p-3 shadow flex items-center justify-between">
 <div className="min-w-0">
 <p className="font-semibold truncate">{p.name}</p>
+{p.email && <p className="text-xs text-slate-600 truncate">{p.email}</p>}
 <p className="text-xs text-slate-500">{new Date(p.created_at).toLocaleDateString()}</p>
 </div>
-<span className={`text-xs font-semibold px-2 py-0.5 rounded-full shrink-0 ${p.role === 'manager' ? 'bg-[#1e3a5f] text-white' : 'bg-slate-100 text-slate-600'}`}>
+<div className="flex items-center gap-2 shrink-0">
+<span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${p.role === 'manager' ? 'bg-[#1e3a5f] text-white' : 'bg-slate-100 text-slate-600'}`}>
 {p.role}
 </span>
+{p.role !== 'manager' && (
+<button onClick={() => { setPwTarget(p); setNewPassword(''); setErr(''); setMsg('') }}
+aria-label={`Change password for ${p.name}`}
+className="text-[#1e3a5f] text-xs font-semibold px-2 py-1 rounded-lg hover:bg-slate-100">
+Password
+</button>
+)}
+</div>
 </div>
 ))}
 {team.length === 0 && <p className="text-sm text-slate-500 text-center py-6">No team members yet.</p>}
+</div>
+)}
+
+{pwTarget && (
+<div className="sheet-backdrop" onClick={() => setPwTarget(null)}>
+<form onSubmit={resetPassword} onClick={(e) => e.stopPropagation()} className="sheet-panel">
+<h2 className="font-bold">Change password</h2>
+<p className="text-xs text-slate-500">Set a new password for {pwTarget.name}.</p>
+<input className={inputCls} placeholder="New password (6+ chars) *" type="password" required minLength={6}
+value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+<div className="sheet-actions">
+<button type="submit" disabled={pwBusy}
+className="w-full bg-[#1e3a5f] text-white rounded-xl p-3 font-semibold disabled:opacity-40">
+{pwBusy ? 'Saving…' : 'Update password'}
+</button>
+</div>
+</form>
 </div>
 )}
 
